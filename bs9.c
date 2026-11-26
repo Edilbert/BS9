@@ -886,7 +886,7 @@ int CodeStyle;       // 1: operand has no spaces (old form)
 int MneIndex;        // current mnemonic
 int ForcedHex  =  0; // used for BHEX pseudo
 
-#define MAXPASS 30
+#define MAXPASS 50
 int MaxPass=MAXPASS;
 int Pass;            // pass counter (0 = last pass stores code)
 int Changes;         // label address changes
