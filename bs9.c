@@ -1910,13 +1910,13 @@ char *ParseRealData(char *p, int ldq)
 
 char *ParseFloatData(char *p, int ldq)
 {
-
    int v;
    int i,mansize;
-   int Sign,Exponent;
+   unsigned int u;
    double d;
+   float f;
 
-   mansize = 3; // default mantissa size
+   mansize = 3; // 4 bytes IEEE 754 binary32
 
    p = SkipSpace(p);
    memset(Operand,0,sizeof(Operand));
@@ -1936,62 +1936,24 @@ char *ParseFloatData(char *p, int ldq)
       if (!StrNCaseCmp(p,"cosd(",5))
       {
          d = strtod(p+5,NULL);
-         d = cos(M_PI * d / 180.0);
+         f = (float)cos(M_PI * d / 180.0);
       }
-      else d = strtod(p,NULL);
-      if (d != 0)
+      else
       {
-         Sign = 0;
-         if (d < 0)
-         {
-            Sign = 0x80;
-            d = -d;
-         }
-         d = frexp(d,&Exponent);
-         Exponent += 0x7e;
-         if (Exponent < 1 || Exponent > 255)
-         {
-            ErrorMsg("Exponent %d out of range\n",Exponent);
-            ++ErrNum;
-            return p+strlen(p);;
-         }
-         Operand[0] = Sign | (Exponent >> 1);
-         d *= 256;
-         v = d;
-         Operand[1] = (v & 127) | ((Exponent & 1) << 7);
-         d -= v;
-
-         for (i=2 ; i < 6 ; ++i)
-         {
-            d *= 256;
-            Operand[i] = v = d;
-            d -= v;
-         }
+         d = strtod(p,NULL);
+         f = strtof(p,NULL);  // correctly rounded (nearest even)
       }
-   }
-
-   // Round
-
-   if (Operand[mansize+1] & 0x80) // rounding bit set
-   {
-      for (i=mansize ; i > 1 ; --i)
+      if (isinf(f) && !isinf(d))
       {
-         if (++Operand[i]) break; // no carry
+         ErrorMsg("Float value out of range\n");
+         ++ErrNum;
+         return p+strlen(p);
       }
-      if (i == 1) // carry was propagated
-      {
-         if (Operand[1] == 0x7f) // highest positive value
-         {
-            ++Operand[0];        // Increment exponent
-              Operand[1] = 0;
-         }
-         else if (Operand[1] == 0xff)
-         {
-            ++Operand[0];        // Increment exponent
-              Operand[1] = 0x80;
-         }
-         else ++Operand[1];
-      }
+      memcpy(&u,&f,4);
+      Operand[0] = u >> 24;
+      Operand[1] = u >> 16;
+      Operand[2] = u >>  8;
+      Operand[3] = u;
    }
 
    if (!ldq)
