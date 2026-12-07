@@ -1904,6 +1904,129 @@ char *ParseRealData(char *p, int ldq)
    return p + strlen(p);;
 }
 
+// ****************************************************
+// Parse a numeric value and store a packed IEEE 754 FP
+// ****************************************************
+
+char *ParseFloatData(char *p, int ldq)
+{
+
+   int v;
+   int i,mansize;
+   int Sign,Exponent;
+   double d;
+
+   mansize = 3; // default mantissa size
+
+   p = SkipSpace(p);
+   memset(Operand,0,sizeof(Operand));
+
+   if (*p == '$')
+   {
+      ++p;
+      for (i=0 ; i <= mansize ; ++i, p+=2)
+      {
+          v = Hex2Byte(p);
+          if (v < 0) break;
+          Operand[i] = v;
+      }
+   }
+   else
+   {
+      if (!StrNCaseCmp(p,"cosd(",5))
+      {
+         d = strtod(p+5,NULL);
+         d = cos(M_PI * d / 180.0);
+      }
+      else d = strtod(p,NULL);
+      if (d != 0)
+      {
+         Sign = 0;
+         if (d < 0)
+         {
+            Sign = 0x80;
+            d = -d;
+         }
+         d = frexp(d,&Exponent);
+         Exponent += 0x7f;
+         if (Exponent < 1 || Exponent > 255)
+         {
+            ErrorMsg("Exponent %d out of range\n",Exponent);
+            ++ErrNum;
+            return p+strlen(p);;
+         }
+         Operand[0] = Sign | (Exponent >> 1);
+         d *= 256;
+         v = d;
+         Operand[1] = (v & 127) | ((Exponent & 1) << 7);
+         d -= v;
+
+         for (i=2 ; i < 6 ; ++i)
+         {
+            d *= 256;
+            Operand[i] = v = d;
+            d -= v;
+         }
+      }
+   }
+
+   // Round
+
+   if (Operand[mansize+1] & 0x80) // rounding bit set
+   {
+      for (i=mansize ; i > 1 ; --i)
+      {
+         if (++Operand[i]) break; // no carry
+      }
+      if (i == 1) // carry was propagated
+      {
+         if (Operand[1] == 0x7f) // highest positive value
+         {
+            ++Operand[0];        // Increment exponent
+              Operand[1] = 0;
+         }
+         else if (Operand[1] == 0xff)
+         {
+            ++Operand[0];        // Increment exponent
+              Operand[1] = 0x80;
+         }
+         else ++Operand[1];
+      }
+   }
+
+   if (!ldq)
+   {
+      if (!Pass)
+      {
+         for (i=0 ; i < mansize+1 ; ++i) PutByte(pc+i,Operand[i]);
+         if (ListOn)
+         {
+            PrintPC();
+            fprintf(lf," %2.2x %2.2x%2.2x%2.2x  ",
+               Operand[0],Operand[1],Operand[2],Operand[3]);
+            fprintf(lf," %s\n",Line);
+         }
+      }
+      pc += mansize+1;
+   }
+   return p + strlen(p);;
+}
+
+// ***************
+// IsFloatConstant
+// ***************
+
+// Check if text is a floating point constant as accepted by ParseRealData:
+// cosd(...) or a decimal number with '.' or exponent, e.g. 3.14 -2.5e3
+// Symbols like .local or Module.label are not real constants.
+
+char *IsFloatConstant(char *p)
+{
+   p = SkipSpace(p);
+   if (StrNCaseCmp(p,"(float)",7)) return p+7;
+   return NULL;
+}
+
 // **************
 // IsRealConstant
 // **************
@@ -3099,6 +3222,7 @@ char *ps_load(char *p)   {            return ParseLoadData(p); }
 char *ps_long(char *p)   { PrintPC(); return ParseLongData(p); }
 char *ps_maclist(char *p){            return ParseOnOff(p,&MacList); }
 char *ps_real(char *p)   {            return ParseRealData(p,0); }
+char *ps_float(char *p)  {            return ParseFloatData(p,0); }
 char *ps_size(char *p)   {            return ListSizeInfo(p); }
 char *ps_store(char *p)  {            return ParseStoreData(p); }
 char *ps_string(char *p) { PrintPC(); return ParseByteData(p,0); }
@@ -3260,6 +3384,7 @@ struct PseudoStruct PseudoTab[] =
    {"RMB"       , &ps_rmb    },
    {"DS"        , &ps_rmb    }, // alias to RMB
    {"REAL"      , &ps_real   },
+   {"FLOAT"     , &ps_float  },
    {"SECT"      , &ps_sect   },
    {"SETDP"     , &ps_setdp  },
    {"SIZE"      , &ps_size   },
@@ -4072,7 +4197,14 @@ char *GenerateCode(char *p)
          ErrorMsg("Illegal immediate instruction %s %s\n",Mat[MneIndex].Mne,OpText);
          exit(1);
       }
-      if (oc == 0xcd && IsRealConstant(OpText+1)) // LDQ #real constant
+      q = IsFloatConstant(OpText+1); // LDQ #(float) constant
+      if (oc == 0xcd && q)
+      {
+         rop = ParseFloatData(q,1);
+         v = (int)(((unsigned)Operand[0] << 24) | ((unsigned)Operand[1] << 16) |
+          ((unsigned)Operand[2] <<  8) |  (unsigned)Operand[3]);
+      }
+      else if (oc == 0xcd && IsRealConstant(OpText+1)) // LDQ #real constant
       {
          rop = ParseRealData(OpText+1,1);
          v = (int)(((unsigned)Operand[0] << 24) | ((unsigned)Operand[1] << 16) |
