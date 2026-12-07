@@ -2023,7 +2023,7 @@ char *ParseFloatData(char *p, int ldq)
 char *IsFloatConstant(char *p)
 {
    p = SkipSpace(p);
-   if (StrNCaseCmp(p,"(float)",7)) return p+7;
+   if (!StrNCaseCmp(p,"(float)",7)) return p+7;
    return NULL;
 }
 
