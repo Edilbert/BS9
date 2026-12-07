@@ -1948,7 +1948,7 @@ char *ParseFloatData(char *p, int ldq)
             d = -d;
          }
          d = frexp(d,&Exponent);
-         Exponent += 0x7f;
+         Exponent += 0x7e;
          if (Exponent < 1 || Exponent > 255)
          {
             ErrorMsg("Exponent %d out of range\n",Exponent);
