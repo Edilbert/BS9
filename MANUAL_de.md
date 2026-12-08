@@ -354,10 +354,27 @@ AIM #$FE,[,X]         ; indirekt
 
 `BAND`, `BIAND`, `BOR`, `BIOR`, `BEOR`, `BIEOR`, `LDBT`, `STBT`:
 
+Zwei Schreibweisen sind erlaubt:
+
 ```
-BAND  A.1,$40.3       ; Register A Bit 1, Speicherbit 3 an Direct-Adresse $40
+BAND  A.1,$40.3       ; Punkt-Form: Register A Bit 1, Speicherbit 3 an $40
 LDBT  CC.0,$12.7
+BAND  A,3,1,$40       ; Komma-Form: r,Quellbit,Zielbit,Adresse
+LDBT  A,5,1,$40       ; Speicherbit 5 -> Bit 1 von A
+STBT  A,5,1,$40       ; Bit 5 von A -> Speicherbit 1
 ```
+
+Die Komma-Form `r,sBit,dBit,addr` entspricht der Schreibweise im
+HD6309-Technical-Reference, bei Atkinson, in CCASM und im MAME-Disassembler.
+Die beiden Bitnummern werden in der angegebenen Reihenfolge in das Postbyte
+übernommen (`RR SSS DDD`). Das Quellbit ist bei `LDBT` und den logischen
+Befehlen das Speicherbit, bei `STBT` das Registerbit. Bitnummern dürfen
+Ausdrücke sein.
+
+In der Punkt-Form steht immer zuerst das Register mit seinem Bit, dann die
+Adresse mit dem Speicherbit; BS9 setzt die Bits je nach Befehl richtig ins
+Postbyte. `STBT A.5,$40.1` und `STBT A,5,1,$40` erzeugen denselben Code.
+Die Kodierung entspricht MAME und Atkinson.
 
 Register: `CC`, `A`, `B`. Die Adresse muss im Bereich 0..255 liegen
 (Offset in der Direct Page).

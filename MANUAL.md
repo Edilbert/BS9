@@ -347,10 +347,26 @@ AIM #$FE,[,X]         ; indirect
 
 `BAND`, `BIAND`, `BOR`, `BIOR`, `BEOR`, `BIEOR`, `LDBT`, `STBT`:
 
+Two syntaxes are accepted:
+
 ```
-BAND  A.1,$40.3       ; register A bit 1, memory bit 3 at direct address $40
+BAND  A.1,$40.3       ; dot form: register A bit 1, memory bit 3 at $40
 LDBT  CC.0,$12.7
+BAND  A,3,1,$40       ; comma form: r,sourceBit,destBit,address
+LDBT  A,5,1,$40       ; memory bit 5 -> bit 1 of A
+STBT  A,5,1,$40       ; bit 5 of A -> memory bit 1
 ```
+
+The comma form `r,sBit,dBit,addr` is the syntax of the HD6309 Technical
+Reference, Atkinson's reference, CCASM and the MAME disassembler. The two
+bit numbers are copied into the postbyte in the given order (`RR SSS DDD`).
+The source bit is the memory bit for `LDBT` and the logical operations, and
+the register bit for `STBT`. Bit numbers may be expressions.
+
+In the dot form the register with its bit always comes first, followed by
+the address with the memory bit; BS9 places the bits into the postbyte as
+required by the instruction. `STBT A.5,$40.1` and `STBT A,5,1,$40` produce
+the same code. The encoding matches MAME and Atkinson.
 
 Registers: `CC`, `A`, `B`. The address must be in the range 0..255
 (direct page offset).

@@ -4242,6 +4242,8 @@ char *GenerateCode(char *p)
    else if (Mat[MneIndex].Opc[AM_Direct] >= 0x1130 &&
             Mat[MneIndex].Opc[AM_Direct] <= 0x1137 && strchr(p,','))
    {
+      int rbit;  // register bit in dot form
+
       if (df) fprintf(df,"Check bit op <%s>\n",p);
       oc = Mat[MneIndex].Opc[AM_Direct];
       if (oc < 0)
@@ -4251,6 +4253,56 @@ char *GenerateCode(char *p)
          ErrorMsg("Illegal bit operation %s %s\n",Mat[MneIndex].Mne,OpText);
          exit(1);
       }
+      // comma form: OP r,sBit,dBit,addr (Hitachi / Atkinson / CCASM)
+      // the bit numbers are copied into the postbyte in the given order:
+      // RR SSS DDD - for STBT the source bit is the register bit
+
+      {
+         char *r = SkipSpace(p);
+         int rl = 0, rc = -1;
+              if (!StrNCaseCmp(r,"CC",2)) { rc = 0; rl = 2; }
+         else if (toupper((unsigned char)*r) == 'A') { rc = 1; rl = 1; }
+         else if (toupper((unsigned char)*r) == 'B') { rc = 2; rl = 1; }
+         if (rc >= 0 && *SkipSpace(r+rl) == ',')
+         {
+            int b[2], k;
+            p = SkipSpace(r+rl) + 1;
+            for (k=0 ; k < 2 ; ++k)
+            {
+               p = EvalOperand(p,&b[k],0);
+               p = SkipSpace(p);
+               if (*p != ',') ErrorExit("Bit operation needs 4 operands: r,sBit,dBit,addr\n",p);
+               ++p;
+               if (b[k] == UNDEF)
+               {
+                  if (!Pass) ErrorExit("Undefined bit number\n",p);
+                  b[k] = 0;
+               }
+               if (b[k] < 0 || b[k] > 7)
+               {
+                  ++ErrNum;
+                  ErrorLine(p);
+                  ErrorMsg("Illegal bit# %d\n",b[k]);
+                  exit(1);
+               }
+            }
+            p = EvalOperand(p,&v,0);
+            if (*SkipSpace(p)) ErrorExit("Junk after address\n",p);
+            if (v != UNDEF && (v < 0 || v > 255))
+            {
+               ++ErrNum;
+               ErrorLine(p);
+               ErrorMsg("Illegal address %d\n",v);
+               exit(1);
+            }
+            pb = (rc << 6) | (b[0] << 3) | b[1];
+            ol = 2;
+            ql = 1;
+            il = 4;
+            goto BitOpDone;
+         }
+      }
+
       pb = 0xc0; // invalid
       if (!StrNCaseCmp(p,"CC.",3))
       {
@@ -4282,7 +4334,7 @@ char *GenerateCode(char *p)
          ErrorMsg("Illegal bit# %d\n",i);
          exit(1);
       }
-      pb |= i; // add target bit
+      rbit = i; // register bit
       p = strchr(p,','); // skip after comma
       q = strrchr(p,'.'); // search bit field
       if (!p || !q) ErrorExit("Illegal syntax in bit operand\n",p);
@@ -4305,10 +4357,16 @@ char *GenerateCode(char *p)
          ErrorMsg("Illegal bit# %d\n",i);
          exit(1);
       }
-      pb |= (i<<3); // add source bit
+      // postbyte RR SSS DDD: STBT stores the register bit (source)
+      // into the memory bit (destination), all other operations use
+      // the memory bit as source and the register bit as destination
+
+      if (oc == 0x1137) pb |= (rbit << 3) | i;
+      else              pb |= (i << 3) | rbit;
       ol = 2;
       ql = 1;
       il = 4;
+BitOpDone:;
    }
 
    // indexed address mode
