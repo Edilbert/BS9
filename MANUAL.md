@@ -32,6 +32,9 @@ This manual describes the assembler as implemented in `bs9.c`.
 16. [Limits](#16-limits)
 17. [Differences to other assemblers](#17-differences-to-other-assemblers)
 
+[Appendix A: 6309 instruction set](#appendix-a-6309-instruction-set)  
+[Appendix B: Postbytes](#appendix-b-postbytes)
+
 ---
 
 ## 1. Building and installing
@@ -784,10 +787,392 @@ Compared with lwasm and the Motorola assembler:
 * `FCC` supports escape sequences and additional values, but not arbitrary
   delimiters (`FCC /text/` is not supported).
 * Short branches out of range are extended automatically.
-* Bit operations use the syntax `BAND A.1,$40.3` (lwasm: `BAND A,3,1,$40`)
-  and expect an address 0..255.
+* Bit operations can be written in dot form `BAND A.1,$40.3` or in comma
+  form `BAND A,3,1,$40` (lwasm, Atkinson, CCASM) and expect an address
+  0..255.
 * Additional operators `<<`, `>>`, `!`, `==`, `!=`, `<`, `<=`, `>`, `>=`,
   `&&`, `||`.
 * Additional features: macros with arguments, `MODULE` scopes, `ENUM`,
   `BSS`, `?name`, `PSHS ALL`, `BHEX`, `C5TO3`, `REAL`, `$DATE`,
   hashed ASCII.
+
+---
+
+## Appendix A: 6309 instruction set
+
+All 6309 instructions in alphabetical order. The list includes the 6809
+instructions; those available only on the 6309 are marked † (with `CPU = 6809`
+BS9 reports them as errors). The opcodes are taken from BS9's instruction
+table.
+
+**Columns.** *Imm*, *Dir*, *Idx*, *Ext*: opcode for immediate, direct,
+indexed and extended addressing. Indexed addressing is followed by the
+postbyte (see [Appendix B](#appendix-b-postbytes)).
+*Other*: inherent, `r` = register postbyte (Appendix B), `rel` = relative address.
+Four digit opcodes start with the prefix `$10` or `$11`.
+
+**Flags** `HNZVC`: `↕` set according to the result, `0`/`1` cleared/set,
+`-` unchanged, `?` undefined, `CC` = CC is written directly. The flags E, F
+and I are changed only by interrupts, `SWI`, `CWAI`, `RTI` and instructions
+with CC as target.
+
+**Operands.** `M` = memory byte (or immediate value), `M:M+1` = 16 bit
+word, `M:M+3` = 32 bit value, `#` = immediate value, `r0,r1` = registers in
+the postbyte (`ADDR r0,r1`), `r.d`, `M.s` etc. = bit of the register
+(CC, A, B) or of the direct page address, `s` = source bit, `d` =
+destination bit; in comma form `r,s,d,addr` (see
+[6309 bit operations](#6309-bit-operations)), Q = D:W (D high word).
+
+Cycle counts are not listed (see Atkinson, *Motorola 6809 and Hitachi 6309
+Programmer's Reference*). The BS9 extra instructions `CLRX`, `CLRY`,
+`DECX`, `DECY`, `INCX`, `INCY` are described in [Extra instructions](#extra-instructions).
+
+| Instr. | Imm | Dir | Idx | Ext | Other | HNZVC | Operation |
+|--------|-----|-----|-----|-----|-------|-------|-----------|
+| `ABX` |  |  |  |  | 3A | `-----` | X ← X + B (unsigned) |
+| `ADCA` | 89 | 99 | A9 | B9 |  | `↕↕↕↕↕` | A ← A + M + C |
+| `ADCB` | C9 | D9 | E9 | F9 |  | `↕↕↕↕↕` | B ← B + M + C |
+| `ADCD`† | 1089 | 1099 | 10A9 | 10B9 |  | `-↕↕↕↕` | D ← D + M:M+1 + C |
+| `ADCR`† |  |  |  |  | 1031 r | `-↕↕↕↕` | r1 ← r1 + r0 + C |
+| `ADDA` | 8B | 9B | AB | BB |  | `↕↕↕↕↕` | A ← A + M |
+| `ADDB` | CB | DB | EB | FB |  | `↕↕↕↕↕` | B ← B + M |
+| `ADDD` | C3 | D3 | E3 | F3 |  | `-↕↕↕↕` | D ← D + M:M+1 |
+| `ADDE`† | 118B | 119B | 11AB | 11BB |  | `↕↕↕↕↕` | E ← E + M |
+| `ADDF`† | 11CB | 11DB | 11EB | 11FB |  | `↕↕↕↕↕` | F ← F + M |
+| `ADDR`† |  |  |  |  | 1030 r | `-↕↕↕↕` | r1 ← r1 + r0 |
+| `ADDW`† | 108B | 109B | 10AB | 10BB |  | `-↕↕↕↕` | W ← W + M:M+1 |
+| `AIM`† |  | 02 | 62 | 72 |  | `-↕↕0-` | M ← M AND # |
+| `ANDA` | 84 | 94 | A4 | B4 |  | `-↕↕0-` | A ← A AND M |
+| `ANDB` | C4 | D4 | E4 | F4 |  | `-↕↕0-` | B ← B AND M |
+| `ANDCC` | 1C |  |  |  |  | `CC` | CC ← CC AND # |
+| `ANDD`† | 1084 | 1094 | 10A4 | 10B4 |  | `-↕↕0-` | D ← D AND M:M+1 |
+| `ANDR`† |  |  |  |  | 1034 r | `-↕↕0-` | r1 ← r1 AND r0 |
+| `ASL` |  | 08 | 68 | 78 |  | `?↕↕↕↕` | M: shift left, b7 → C |
+| `ASLA` |  |  |  |  | 48 | `?↕↕↕↕` | A: shift left, b7 → C |
+| `ASLB` |  |  |  |  | 58 | `?↕↕↕↕` | B: shift left, b7 → C |
+| `ASLD`† |  |  |  |  | 1048 | `-↕↕↕↕` | D: shift left, b15 → C |
+| `ASR` |  | 07 | 67 | 77 |  | `?↕↕-↕` | M: arithmetic shift right, b0 → C |
+| `ASRA` |  |  |  |  | 47 | `?↕↕-↕` | A: arithmetic shift right, b0 → C |
+| `ASRB` |  |  |  |  | 57 | `?↕↕-↕` | B: arithmetic shift right, b0 → C |
+| `ASRD`† |  |  |  |  | 1047 | `-↕↕-↕` | D: arithmetic shift right, b0 → C |
+| `BAND`† |  | 1130 |  |  |  | `-----` | r.d ← r.d AND M.s |
+| `BCC` |  |  |  |  | 24 rel | `-----` | branch (8 bit) if C = 0 |
+| `BCS` |  |  |  |  | 25 rel | `-----` | branch (8 bit) if C = 1 |
+| `BEOR`† |  | 1134 |  |  |  | `-----` | r.d ← r.d XOR M.s |
+| `BEQ` |  |  |  |  | 27 rel | `-----` | branch (8 bit) if Z = 1 |
+| `BGE` |  |  |  |  | 2C rel | `-----` | branch (8 bit) if N XOR V = 0 (≥) |
+| `BGT` |  |  |  |  | 2E rel | `-----` | branch (8 bit) if Z OR (N XOR V) = 0 (>) |
+| `BHI` |  |  |  |  | 22 rel | `-----` | branch (8 bit) if C OR Z = 0 (>, unsigned) |
+| `BHS` |  |  |  |  | 24 rel | `-----` | branch (8 bit) if C = 0 (≥, unsigned), = BCC |
+| `BIAND`† |  | 1131 |  |  |  | `-----` | r.d ← r.d AND NOT M.s |
+| `BIEOR`† |  | 1135 |  |  |  | `-----` | r.d ← r.d XOR NOT M.s |
+| `BIOR`† |  | 1133 |  |  |  | `-----` | r.d ← r.d OR NOT M.s |
+| `BITA` | 85 | 95 | A5 | B5 |  | `-↕↕0-` | A AND M (flags only) |
+| `BITB` | C5 | D5 | E5 | F5 |  | `-↕↕0-` | B AND M (flags only) |
+| `BITD`† | 1085 | 1095 | 10A5 | 10B5 |  | `-↕↕0-` | D AND M:M+1 (flags only) |
+| `BITMD`† | 113C |  |  |  |  | `--↕--` | test MD AND # (bits 6, 7), tested bits are cleared |
+| `BLE` |  |  |  |  | 2F rel | `-----` | branch (8 bit) if Z OR (N XOR V) = 1 (≤) |
+| `BLO` |  |  |  |  | 25 rel | `-----` | branch (8 bit) if C = 1 (<, unsigned), = BCS |
+| `BLS` |  |  |  |  | 23 rel | `-----` | branch (8 bit) if C OR Z = 1 (≤, unsigned) |
+| `BLT` |  |  |  |  | 2D rel | `-----` | branch (8 bit) if N XOR V = 1 (<) |
+| `BMI` |  |  |  |  | 2B rel | `-----` | branch (8 bit) if N = 1 |
+| `BNE` |  |  |  |  | 26 rel | `-----` | branch (8 bit) if Z = 0 |
+| `BOR`† |  | 1132 |  |  |  | `-----` | r.d ← r.d OR M.s |
+| `BPL` |  |  |  |  | 2A rel | `-----` | branch (8 bit) if N = 0 |
+| `BRA` |  |  |  |  | 20 rel | `-----` | branch (8 bit), always |
+| `BRN` |  |  |  |  | 21 rel | `-----` | branch (8 bit), never (NOP) |
+| `BSR` |  |  |  |  | 8D rel | `-----` | push PC on S, PC ← PC + rel8 |
+| `BVC` |  |  |  |  | 28 rel | `-----` | branch (8 bit) if V = 0 |
+| `BVS` |  |  |  |  | 29 rel | `-----` | branch (8 bit) if V = 1 |
+| `CLR` |  | 0F | 6F | 7F |  | `-0100` | M ← 0 |
+| `CLRA` |  |  |  |  | 4F | `-0100` | A ← 0 |
+| `CLRB` |  |  |  |  | 5F | `-0100` | B ← 0 |
+| `CLRD`† |  |  |  |  | 104F | `-0100` | D ← 0 |
+| `CLRE`† |  |  |  |  | 114F | `-0100` | E ← 0 |
+| `CLRF`† |  |  |  |  | 115F | `-0100` | F ← 0 |
+| `CLRW`† |  |  |  |  | 105F | `-0100` | W ← 0 |
+| `CMPA` | 81 | 91 | A1 | B1 |  | `?↕↕↕↕` | A − M (flags only) |
+| `CMPB` | C1 | D1 | E1 | F1 |  | `?↕↕↕↕` | B − M (flags only) |
+| `CMPD` | 1083 | 1093 | 10A3 | 10B3 |  | `-↕↕↕↕` | D − M:M+1 (flags only) |
+| `CMPE`† | 1181 | 1191 | 11A1 | 11B1 |  | `?↕↕↕↕` | E − M (flags only) |
+| `CMPF`† | 11C1 | 11D1 | 11E1 | 11F1 |  | `?↕↕↕↕` | F − M (flags only) |
+| `CMPR`† |  |  |  |  | 1037 r | `-↕↕↕↕` | r1 − r0 (flags only) |
+| `CMPS` | 118C | 119C | 11AC | 11BC |  | `-↕↕↕↕` | S − M:M+1 (flags only) |
+| `CMPU` | 1183 | 1193 | 11A3 | 11B3 |  | `-↕↕↕↕` | U − M:M+1 (flags only) |
+| `CMPW`† | 1081 | 1091 | 10A1 | 10B1 |  | `-↕↕↕↕` | W − M:M+1 (flags only) |
+| `CMPX` | 8C | 9C | AC | BC |  | `-↕↕↕↕` | X − M:M+1 (flags only) |
+| `CMPY` | 108C | 109C | 10AC | 10BC |  | `-↕↕↕↕` | Y − M:M+1 (flags only) |
+| `COM` |  | 03 | 63 | 73 |  | `-↕↕01` | M ← NOT M |
+| `COMA` |  |  |  |  | 43 | `-↕↕01` | A ← NOT A |
+| `COMB` |  |  |  |  | 53 | `-↕↕01` | B ← NOT B |
+| `COMD`† |  |  |  |  | 1043 | `-↕↕01` | D ← NOT D |
+| `COME`† |  |  |  |  | 1143 | `-↕↕01` | E ← NOT E |
+| `COMF`† |  |  |  |  | 1153 | `-↕↕01` | F ← NOT F |
+| `COMW`† |  |  |  |  | 1053 | `-↕↕01` | W ← NOT W |
+| `CWAI` | 3C |  |  |  |  | `CC` | CC ← CC AND #, push all, wait for interrupt |
+| `DAA` |  |  |  |  | 19 | `-↕↕?↕` | decimal adjust A |
+| `DEC` |  | 0A | 6A | 7A |  | `-↕↕↕-` | M ← M − 1 |
+| `DECA` |  |  |  |  | 4A | `-↕↕↕-` | A ← A − 1 |
+| `DECB` |  |  |  |  | 5A | `-↕↕↕-` | B ← B − 1 |
+| `DECD`† |  |  |  |  | 104A | `-↕↕↕-` | D ← D − 1 |
+| `DECE`† |  |  |  |  | 114A | `-↕↕↕-` | E ← E − 1 |
+| `DECF`† |  |  |  |  | 115A | `-↕↕↕-` | F ← F − 1 |
+| `DECW`† |  |  |  |  | 105A | `-↕↕↕-` | W ← W − 1 |
+| `DIVD`† | 118D | 119D | 11AD | 11BD |  | `-↕↕↕↕` | B ← D ÷ M, A ← remainder (signed) ² |
+| `DIVQ`† | 118E | 119E | 11AE | 11BE |  | `-↕↕↕↕` | W ← Q ÷ M:M+1, D ← remainder (signed) ² |
+| `EIM`† |  | 05 | 65 | 75 |  | `-↕↕0-` | M ← M XOR # |
+| `EORA` | 88 | 98 | A8 | B8 |  | `-↕↕0-` | A ← A XOR M |
+| `EORB` | C8 | D8 | E8 | F8 |  | `-↕↕0-` | B ← B XOR M |
+| `EORD`† | 1088 | 1098 | 10A8 | 10B8 |  | `-↕↕0-` | D ← D XOR M:M+1 |
+| `EORR`† |  |  |  |  | 1036 r | `-↕↕0-` | r1 ← r1 XOR r0 |
+| `EXG` |  |  |  |  | 1E r | `-----` | exchange registers (CC as target changes flags) |
+| `INC` |  | 0C | 6C | 7C |  | `-↕↕↕-` | M ← M + 1 |
+| `INCA` |  |  |  |  | 4C | `-↕↕↕-` | A ← A + 1 |
+| `INCB` |  |  |  |  | 5C | `-↕↕↕-` | B ← B + 1 |
+| `INCD`† |  |  |  |  | 104C | `-↕↕↕-` | D ← D + 1 |
+| `INCE`† |  |  |  |  | 114C | `-↕↕↕-` | E ← E + 1 |
+| `INCF`† |  |  |  |  | 115C | `-↕↕↕-` | F ← F + 1 |
+| `INCW`† |  |  |  |  | 105C | `-↕↕↕-` | W ← W + 1 |
+| `JMP` |  | 0E | 6E | 7E |  | `-----` | PC ← address |
+| `JSR` |  | 9D | AD | BD |  | `-----` | push PC on S, PC ← address |
+| `LBCC` |  |  |  |  | 1024 rel | `-----` | branch (16 bit) if C = 0 |
+| `LBCS` |  |  |  |  | 1025 rel | `-----` | branch (16 bit) if C = 1 |
+| `LBEQ` |  |  |  |  | 1027 rel | `-----` | branch (16 bit) if Z = 1 |
+| `LBGE` |  |  |  |  | 102C rel | `-----` | branch (16 bit) if N XOR V = 0 (≥) |
+| `LBGT` |  |  |  |  | 102E rel | `-----` | branch (16 bit) if Z OR (N XOR V) = 0 (>) |
+| `LBHI` |  |  |  |  | 1022 rel | `-----` | branch (16 bit) if C OR Z = 0 (>, unsigned) |
+| `LBHS` |  |  |  |  | 1024 rel | `-----` | branch (16 bit) if C = 0 (≥, unsigned), = LBCC |
+| `LBLE` |  |  |  |  | 102F rel | `-----` | branch (16 bit) if Z OR (N XOR V) = 1 (≤) |
+| `LBLO` |  |  |  |  | 1025 rel | `-----` | branch (16 bit) if C = 1 (<, unsigned), = LBCS |
+| `LBLS` |  |  |  |  | 1023 rel | `-----` | branch (16 bit) if C OR Z = 1 (≤, unsigned) |
+| `LBLT` |  |  |  |  | 102D rel | `-----` | branch (16 bit) if N XOR V = 1 (<) |
+| `LBMI` |  |  |  |  | 102B rel | `-----` | branch (16 bit) if N = 1 |
+| `LBNE` |  |  |  |  | 1026 rel | `-----` | branch (16 bit) if Z = 0 |
+| `LBPL` |  |  |  |  | 102A rel | `-----` | branch (16 bit) if N = 0 |
+| `LBRA` |  |  |  |  | 16 rel | `-----` | branch (16 bit), always |
+| `LBRN` |  |  |  |  | 1021 rel | `-----` | branch (16 bit), never (NOP) |
+| `LBSR` |  |  |  |  | 17 rel | `-----` | push PC on S, PC ← PC + rel16 |
+| `LBVC` |  |  |  |  | 1028 rel | `-----` | branch (16 bit) if V = 0 |
+| `LBVS` |  |  |  |  | 1029 rel | `-----` | branch (16 bit) if V = 1 |
+| `LDA` | 86 | 96 | A6 | B6 |  | `-↕↕0-` | A ← M |
+| `LDB` | C6 | D6 | E6 | F6 |  | `-↕↕0-` | B ← M |
+| `LDBT`† |  | 1136 |  |  |  | `-----` | r.d ← M.s |
+| `LDD` | CC | DC | EC | FC |  | `-↕↕0-` | D ← M:M+1 |
+| `LDE`† | 1186 | 1196 | 11A6 | 11B6 |  | `-↕↕0-` | E ← M |
+| `LDF`† | 11C6 | 11D6 | 11E6 | 11F6 |  | `-↕↕0-` | F ← M |
+| `LDMD`† | 113D |  |  |  |  | `-----` | MD ← # (bit 0: native mode, bit 1: FIRQ like IRQ) |
+| `LDQ`† | CD | 10DC | 10EC | 10FC |  | `-↕↕0-` | Q ← M:M+3 ¹ |
+| `LDS` | 10CE | 10DE | 10EE | 10FE |  | `-↕↕0-` | S ← M:M+1 |
+| `LDU` | CE | DE | EE | FE |  | `-↕↕0-` | U ← M:M+1 |
+| `LDW`† | 1086 | 1096 | 10A6 | 10B6 |  | `-↕↕0-` | W ← M:M+1 |
+| `LDX` | 8E | 9E | AE | BE |  | `-↕↕0-` | X ← M:M+1 |
+| `LDY` | 108E | 109E | 10AE | 10BE |  | `-↕↕0-` | Y ← M:M+1 |
+| `LEAS` |  |  | 32 |  |  | `-----` | S ← effective address |
+| `LEAU` |  |  | 33 |  |  | `-----` | U ← effective address |
+| `LEAX` |  |  | 30 |  |  | `--↕--` | X ← effective address |
+| `LEAY` |  |  | 31 |  |  | `--↕--` | Y ← effective address |
+| `LSL` |  | 08 | 68 | 78 |  | `?↕↕↕↕` | = ASL |
+| `LSLA` |  |  |  |  | 48 | `?↕↕↕↕` | = ASLA |
+| `LSLB` |  |  |  |  | 58 | `?↕↕↕↕` | = ASLB |
+| `LSLD`† |  |  |  |  | 1048 | `-↕↕↕↕` | = ASLD |
+| `LSR` |  | 04 | 64 | 74 |  | `-0↕-↕` | M: logical shift right, b0 → C |
+| `LSRA` |  |  |  |  | 44 | `-0↕-↕` | A: logical shift right, b0 → C |
+| `LSRB` |  |  |  |  | 54 | `-0↕-↕` | B: logical shift right, b0 → C |
+| `LSRD`† |  |  |  |  | 1044 | `-0↕-↕` | D: logical shift right, b0 → C |
+| `LSRW`† |  |  |  |  | 1054 | `-0↕-↕` | W: logical shift right, b0 → C |
+| `MUL` |  |  |  |  | 3D | `--↕-↕` | D ← A × B (unsigned), C ← bit 7 of B |
+| `MULD`† | 118F | 119F | 11AF | 11BF |  | `-↕↕00` | Q ← D × M:M+1 (signed) |
+| `NEG` |  | 00 | 60 | 70 |  | `?↕↕↕↕` | M ← 0 − M |
+| `NEGA` |  |  |  |  | 40 | `?↕↕↕↕` | A ← 0 − A |
+| `NEGB` |  |  |  |  | 50 | `?↕↕↕↕` | B ← 0 − B |
+| `NEGD`† |  |  |  |  | 1040 | `-↕↕↕↕` | D ← 0 − D |
+| `NOP` |  |  |  |  | 12 | `-----` | no operation |
+| `OIM`† |  | 01 | 61 | 71 |  | `-↕↕0-` | M ← M OR # |
+| `ORA` | 8A | 9A | AA | BA |  | `-↕↕0-` | A ← A OR M |
+| `ORB` | CA | DA | EA | FA |  | `-↕↕0-` | B ← B OR M |
+| `ORCC` | 1A |  |  |  |  | `CC` | CC ← CC OR # |
+| `ORD`† | 108A | 109A | 10AA | 10BA |  | `-↕↕0-` | D ← D OR M:M+1 |
+| `ORR`† |  |  |  |  | 1035 r | `-↕↕0-` | r1 ← r1 OR r0 |
+| `PSHS` |  |  |  |  | 34 r | `-----` | push registers on S |
+| `PSHSW`† |  |  |  |  | 1038 | `-----` | push W on S |
+| `PSHU` |  |  |  |  | 36 r | `-----` | push registers on U |
+| `PSHUW`† |  |  |  |  | 103A | `-----` | push W on U |
+| `PULS` |  |  |  |  | 35 r | `-----` | pull registers from S (CC: flags) |
+| `PULSW`† |  |  |  |  | 1039 | `-----` | pull W from S |
+| `PULU` |  |  |  |  | 37 r | `-----` | pull registers from U (CC: flags) |
+| `PULUW`† |  |  |  |  | 103B | `-----` | pull W from U |
+| `ROL` |  | 09 | 69 | 79 |  | `-↕↕↕↕` | M: rotate left through C |
+| `ROLA` |  |  |  |  | 49 | `-↕↕↕↕` | A: rotate left through C |
+| `ROLB` |  |  |  |  | 59 | `-↕↕↕↕` | B: rotate left through C |
+| `ROLD`† |  |  |  |  | 1049 | `-↕↕↕↕` | D: rotate left through C |
+| `ROLW`† |  |  |  |  | 1059 | `-↕↕↕↕` | W: rotate left through C |
+| `ROR` |  | 06 | 66 | 76 |  | `-↕↕-↕` | M: rotate right through C |
+| `RORA` |  |  |  |  | 46 | `-↕↕-↕` | A: rotate right through C |
+| `RORB` |  |  |  |  | 56 | `-↕↕-↕` | B: rotate right through C |
+| `RORD`† |  |  |  |  | 1046 | `-↕↕-↕` | D: rotate right through C |
+| `RORW`† |  |  |  |  | 1056 | `-↕↕-↕` | W: rotate right through C |
+| `RTI` |  |  |  |  | 3B | `CC` | pull registers from S (all if E = 1) |
+| `RTS` |  |  |  |  | 39 | `-----` | pull PC from S |
+| `SBCA` | 82 | 92 | A2 | B2 |  | `?↕↕↕↕` | A ← A − M − C |
+| `SBCB` | C2 | D2 | E2 | F2 |  | `?↕↕↕↕` | B ← B − M − C |
+| `SBCD`† | 1082 | 1092 | 10A2 | 10B2 |  | `-↕↕↕↕` | D ← D − M:M+1 − C |
+| `SBCR`† |  |  |  |  | 1033 r | `-↕↕↕↕` | r1 ← r1 − r0 − C |
+| `SEX` |  |  |  |  | 1D | `-↕↕--` | D ← B sign extended |
+| `SEXW`† |  |  |  |  | 14 | `-↕↕--` | Q ← W sign extended (D ← $0000/$FFFF) |
+| `STA` |  | 97 | A7 | B7 |  | `-↕↕0-` | M ← A |
+| `STB` |  | D7 | E7 | F7 |  | `-↕↕0-` | M ← B |
+| `STBT`† |  | 1137 |  |  |  | `-----` | M.d ← r.s |
+| `STD` |  | DD | ED | FD |  | `-↕↕0-` | M:M+1 ← D |
+| `STE`† |  | 1197 | 11A7 | 11B7 |  | `-↕↕0-` | M ← E |
+| `STF`† |  | 11D7 | 11E7 | 11F7 |  | `-↕↕0-` | M ← F |
+| `STQ`† |  | 10DD | 10ED | 10FD |  | `-↕↕0-` | M:M+3 ← Q ¹ |
+| `STS` |  | 10DF | 10EF | 10FF |  | `-↕↕0-` | M:M+1 ← S |
+| `STU` |  | DF | EF | FF |  | `-↕↕0-` | M:M+1 ← U |
+| `STW`† |  | 1097 | 10A7 | 10B7 |  | `-↕↕0-` | M:M+1 ← W |
+| `STX` |  | 9F | AF | BF |  | `-↕↕0-` | M:M+1 ← X |
+| `STY` |  | 109F | 10AF | 10BF |  | `-↕↕0-` | M:M+1 ← Y |
+| `SUBA` | 80 | 90 | A0 | B0 |  | `?↕↕↕↕` | A ← A − M |
+| `SUBB` | C0 | D0 | E0 | F0 |  | `?↕↕↕↕` | B ← B − M |
+| `SUBD` | 83 | 93 | A3 | B3 |  | `-↕↕↕↕` | D ← D − M:M+1 |
+| `SUBE`† | 1180 | 1190 | 11A0 | 11B0 |  | `?↕↕↕↕` | E ← E − M |
+| `SUBF`† | 11C0 | 11D0 | 11E0 | 11F0 |  | `?↕↕↕↕` | F ← F − M |
+| `SUBR`† |  |  |  |  | 1032 r | `-↕↕↕↕` | r1 ← r1 − r0 |
+| `SUBW`† | 1080 | 1090 | 10A0 | 10B0 |  | `-↕↕↕↕` | W ← W − M:M+1 |
+| `SWI` |  |  |  |  | 3F | `-----` | push all registers, set I and F, PC ← [$FFFA] |
+| `SWI2` |  |  |  |  | 103F | `-----` | push all registers, PC ← [$FFF4] |
+| `SWI3` |  |  |  |  | 113F | `-----` | push all registers, PC ← [$FFF2] |
+| `SYNC` |  |  |  |  | 13 | `-----` | wait for interrupt |
+| `TFM`† |  |  |  |  | 1138–113B r | `-----` | block move of W bytes: r0+,r1+ / r0−,r1− / r0+,r1 / r0,r1+ |
+| `TFR` |  |  |  |  | 1F r | `-----` | copy register r0 → r1 (CC as target changes flags) |
+| `TIM`† |  | 0B | 6B | 7B |  | `-↕↕0-` | M AND # (flags only) |
+| `TST` |  | 0D | 6D | 7D |  | `-↕↕0-` | test M (flags only) |
+| `TSTA` |  |  |  |  | 4D | `-↕↕0-` | test A (flags only) |
+| `TSTB` |  |  |  |  | 5D | `-↕↕0-` | test B (flags only) |
+| `TSTD`† |  |  |  |  | 104D | `-↕↕0-` | test D (flags only) |
+| `TSTE`† |  |  |  |  | 114D | `-↕↕0-` | test E (flags only) |
+| `TSTF`† |  |  |  |  | 115D | `-↕↕0-` | test F (flags only) |
+| `TSTW`† |  |  |  |  | 105D | `-↕↕0-` | test W (flags only) |
+
+¹ The Specht source notes a CPU bug: `LDQ`/`STQ` set N and Z according to
+D instead of the whole Q.
+
+² Division by zero raises an exception: MD bit 7 is set and execution
+continues at the vector `$FFF0` (as for an illegal opcode, then MD bit 6).
+If the quotient does not fit into B or W, V is set.
+
+---
+
+## Appendix B: Postbytes
+
+The values in this appendix were produced with BS9 and checked against the
+MAME disassembler.
+
+### B.1 Indexed addressing
+
+`RR` selects the index register: `00` = X, `01` = Y, `10` = U, `11` = S.
+Bit 4 (`I`) selects the indirect form `[...]`. One or two offset bytes
+follow the postbyte where needed.
+
+| Postbyte | Form | Indirect | Extra bytes | Note |
+|----------|------|----------|-------------|------|
+| `0RRnnnnn` | `n,R` | – | 0 | 5 bit offset −16..15 |
+| `1RR00000` | `,R+` | – | 0 | |
+| `1RRI0001` | `,R++` | `[,R++]` | 0 | |
+| `1RR00010` | `,-R` | – | 0 | |
+| `1RRI0011` | `,--R` | `[,--R]` | 0 | |
+| `1RRI0100` | `,R` | `[,R]` | 0 | |
+| `1RRI0101` | `B,R` | `[B,R]` | 0 | |
+| `1RRI0110` | `A,R` | `[A,R]` | 0 | |
+| `1RRI0111` | `E,R` | `[E,R]` | 0 | 6309 |
+| `1RRI1000` | `n,R` | `[n,R]` | 1 | 8 bit offset |
+| `1RRI1001` | `n,R` | `[n,R]` | 2 | 16 bit offset |
+| `1RRI1010` | `F,R` | `[F,R]` | 0 | 6309 |
+| `1RRI1011` | `D,R` | `[D,R]` | 0 | |
+| `1xxI1100` | `n,PCR` | `[n,PCR]` | 1 | 8 bit offset, any RR (BS9: 00) |
+| `1xxI1101` | `n,PCR` | `[n,PCR]` | 2 | 16 bit offset |
+| `1RRI1110` | `W,R` | `[W,R]` | 0 | 6309 |
+| `10011111` | – | `[n]` | 2 | extended indirect |
+
+Forms with the W register (6309 only), using codes that are invalid on
+the 6809:
+
+| Postbyte | Form | Postbyte | Indirect | Extra bytes |
+|----------|------|----------|----------|-------------|
+| `$8F` | `,W` | `$90` | `[,W]` | 0 |
+| `$AF` | `n,W` | `$B0` | `[n,W]` | 2 (always 16 bit) |
+| `$CF` | `,W++` | `$D0` | `[,W++]` | 0 |
+| `$EF` | `,--W` | `$F0` | `[,--W]` | 0 |
+
+Examples: `LDA ,X+` = `A6 80`, `LDA [B,S]` = `A6 F5`, `LDA -16,X` =
+`A6 10`, `LDA [$1234]` = `A6 9F 12 34`.
+
+### B.2 Register codes (TFR, EXG, ADDR … CMPR)
+
+Postbyte: high nibble = first register (`r0`), low nibble = second
+register (`r1`). Example: `TFR D,X` = `1F 01`, `ADDR W,D` = `10 30 60`.
+
+| Code | Register | Code | Register |
+|------|----------|------|----------|
+| `0` | D | `8` | A |
+| `1` | X | `9` | B |
+| `2` | Y | `A` | CC |
+| `3` | U | `B` | DP |
+| `4` | S | `C` | 0 (6309) |
+| `5` | PC | `D` | 0 (6309, BS9 uses D) |
+| `6` | W (6309) | `E` | E (6309) |
+| `7` | V (6309) | `F` | F (6309) |
+
+### B.3 PSHS, PULS, PSHU, PULU
+
+Each postbyte bit selects one register. Registers are pushed from bit 7
+to bit 0 and pulled in the opposite order, so after a push CC is at the
+lowest address.
+
+| Bit | 7 | 6 | 5 | 4 | 3 | 2 | 1 | 0 |
+|-----|---|---|---|---|---|---|---|---|
+| Register | PC | U or S | Y | X | DP | B | A | CC |
+
+Bit 6 is U for `PSHS`/`PULS` and S for `PSHU`/`PULU`. W is pushed with the
+separate instructions `PSHSW`, `PULSW`, `PSHUW`, `PULUW`.
+Example: `PSHS PC,U,Y,X,DP,B,A,CC` = `34 FF`, `PULU S` = `37 40`.
+
+### B.4 TFM
+
+Postbyte: high nibble = source (`r0`), low nibble = destination (`r1`),
+using the codes 0–4 from B.2 (D, X, Y, U, S). W holds the byte count.
+
+| Opcode | Form | Source | Destination |
+|--------|------|--------|-------------|
+| `$1138` | `TFM r0+,r1+` | increment | increment |
+| `$1139` | `TFM r0-,r1-` | decrement | decrement |
+| `$113A` | `TFM r0+,r1` | increment | fixed |
+| `$113B` | `TFM r0,r1+` | fixed | increment |
+
+Example: `TFM X+,Y+` = `11 38 12`.
+
+### B.5 Bit instructions (BAND … STBT)
+
+```
+Bit:    7  6 | 5  4  3 | 2  1  0
+         R R |  S S S  |  D D D
+```
+
+| Field | Meaning |
+|-------|---------|
+| `RR` | register: `00` = CC, `01` = A, `10` = B, `11` invalid |
+| `SSS` | source bit: memory bit, for `STBT` the register bit |
+| `DDD` | destination bit: register bit, for `STBT` the memory bit |
+
+The postbyte is followed by the low byte of the direct page address.
+Example: `LDBT A,5,1,$40` = `LDBT A.1,$40.5` = `11 36 69 40`.
+
+### B.6 MD register (LDMD, BITMD)
+
+| Bit | Write (`LDMD`) | Read (`BITMD`) |
+|-----|----------------|----------------|
+| 0 | 1 = native mode | – |
+| 1 | 1 = FIRQ saves all registers like IRQ | – |
+| 6 | – | 1 = illegal opcode |
+| 7 | – | 1 = division by zero |
+
+`BITMD` tests only bits 6 and 7 and clears the bits tested.
