@@ -3487,10 +3487,11 @@ int CheckCondition(char *p)
    int r,v,Ifdef,Ifndef,Ifval,nl;
    r = 0;
    if (*p == '#') ++p; // old syntax #if, #endif, etc.
-   if (!strcmpword(p,"error") && Pass)
+   if (!strcmpword(p,"error"))
    {
       CheckSkip();
       if (Skipping) return 0;     // Include line in listing
+      if (Pass) return 1;         // addresses are final in the last pass only
       ErrorMsg("%s\n",p+6);
       ErrorLine(p);
       exit(1);
@@ -5350,7 +5351,7 @@ void usage(void)
 {
    printf("\n");
    printf("*******************************************\n");
-   printf("* Bit Shift Assembler 21-Nov-2026         *\n");
+   printf("* Bit Shift Assembler 13-Dec-2026         *\n");
    printf("* Today is            %s         *\n",datebuffer);
    printf("*******************************************\n");
 
@@ -5553,7 +5554,7 @@ int main(int argc, char *argv[])
    {
       printf("\n");
       printf("*******************************************\n");
-      printf("* Bit Shift Assembler 21-Nov-2026         *\n");
+      printf("* Bit Shift Assembler 13-Dec-2026         *\n");
       printf("* Today is            %s         *\n",datebuffer);
       printf("* --------------------------------------- *\n");
       printf("* Source: %-31.31s *\n",Src);
