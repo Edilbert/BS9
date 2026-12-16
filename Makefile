@@ -5,7 +5,7 @@ BINDIR ?= $(PREFIX)/bin
 # Keep the native build compatible with both BSD make and GNU make.
 WIN ?= n
 EXT_y = .exe
-COMPILER_y = i686-w64-mingw32-gcc
+COMPILER_y = x86_64-w64-mingw32-gcc
 COMPILER_n = $(CC)
 COMPILER_ = $(CC)
 EXE = bs9$(EXT_$(WIN))
