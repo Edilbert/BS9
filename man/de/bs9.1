@@ -1,0 +1,151 @@
+.TH BS9 1 "2026-12-15" "BS9"
+.SH NAME
+bs9 \- Cross-Assembler für Motorola 6809 und Hitachi 6309
+.SH ÜBERSICHT
+.B bs9
+.RI [ Optionen ]
+.I Quelldatei
+.br
+.B bs9 \-h
+.SH BESCHREIBUNG
+.B bs9
+übersetzt eine Quelldatei und erzeugt ein Listing und eine Symboltabelle.
+Hat der Dateiname keine dreistellige Erweiterung, hängt
+.B bs9
+die Endung
+.B .as9
+an.
+Standardmäßig steht der gesamte Befehlssatz
+des 6309 zur Verfügung.
+Mit
+.B CPU = 6809
+im Quelltext beschränken Sie den Befehlssatz auf den 6809.
+.PP
+Um Maschinencode in eine Datei zu schreiben, geben Sie im Quelltext
+für jeden gewünschten Speicherbereich eine Anweisung
+der folgenden Form an.
+.PP
+.nf
+.B STORE Start,Länge,"Datei"[,Format[,Einstieg]]
+.fi
+.PP
+Die Länge wird in Byte angegeben.
+Das Standardformat
+.B BIN
+erzeugt eine reine Binärdatei.
+Weitere Formate sind
+.B S19
+oder
+.B SREC
+(Motorola-S-Records) und
+.BR SPARROW .
+Bei S-Records legt
+.I Einstieg
+die Ausführungsadresse fest.
+Bei Binärdateien bewirkt die Angabe von
+.IR Einstieg ,
+dass der Assembler die Ladeadresse
+.I Start
+als zwei Byte vor die Daten schreibt.
+.SH OPTIONEN
+Geben Sie jede Option einzeln an.
+Zwischen
+.BR \-D ,
+.B \-I
+oder
+.B \-l
+und dem jeweiligen Argument ist ein Leerzeichen zulässig.
+.TP
+.B \-d
+Schreibt Informationen zur Fehlersuche in die Datei
+.B Debug.lst
+im aktuellen Verzeichnis.
+.TP
+.BI \-D " Name" "[=Wert]"
+Definiert ein Symbol mit dem angegebenen Ausdruck oder mit dem Wert 1,
+wenn der Ausdruck fehlt.
+Diese Option kann mehrfach angegeben werden.
+.TP
+.B \-h
+Zeigt die Aufrufsyntax an und beendet das Programm mit Status 1.
+.TP
+.B \-i
+Ignoriert Groß- und Kleinschreibung bei Symbolnamen.
+.TP
+.BI \-I " Verzeichnis"
+Durchsucht dieses Verzeichnis, falls sich eine mit
+.B INCLUDE
+angeforderte Datei unter dem angegebenen Namen nicht öffnen lässt.
+Nur ein Verzeichnis ist zulässig.
+.TP
+.BI \-l " Byte"
+Füllt den Speicher vor dem Übersetzen
+mit einem Wert von 0 bis 255,
+zum Beispiel 255, 0xFF oder '$FF'.
+.TP
+.B \-m
+Verwendet die Motorola-Syntax.
+Ein Leerzeichen beendet den Operanden und leitet einen Kommentar ein.
+.TP
+.B \-n
+Fügt die Zeilennummern des Quelltexts ins Listing ein.
+.TP
+.B \-o
+Schaltet die Optimierung langer relativer und absoluter Sprünge ab.
+.TP
+.B \-p
+Schreibt den vorverarbeiteten Quelltext mit expandierten Makros und
+ausgewerteten Bedingungen.
+.TP
+.B \-q
+Unterdrückt die Startmeldung und die Zusammenfassung.
+.TP
+.B \-x
+Übersetzt ein Listing und überspringt dabei die Hexadezimalfelder
+am Zeilenanfang.
+Kopieren Sie das Listing vorher beispielsweise nach
+.BR input.as9 ,
+denn
+.B bs9
+überschreibt die zugehörige Datei mit der Endung
+.BR .ls9 .
+.TP
+.B \-y
+Schreibt die Symboltabelle (standardmäßig bereits aktiviert).
+.SH DATEIEN
+.TP
+.I Name.ls9
+Listing mit Querverweisen.
+.TP
+.I Name.sym
+Symboltabelle.
+.TP
+.I Name.pp
+Vorverarbeiteter Quelltext, nur mit
+.BR \-p .
+.SH RÜCKGABEWERT
+Null bei Erfolg, ungleich null bei Fehlern oder Anzeige der Aufrufsyntax.
+.SH BEISPIELE
+Speichern Sie den folgenden Quelltext als
+.BR hello.as9 :
+.PP
+.nf
+    CPU = 6809
+    ORG $1000
+start:
+    LDA #42
+    RTS
+    STORE start,*\-start,"hello.bin"
+.fi
+.PP
+Der Aufruf
+.B bs9 \-n hello
+erzeugt die Dateien
+.BR hello.ls9 ,
+.B hello.sym
+und
+.BR hello.bin .
+Die Binärdatei enthält die drei Bytes
+.BR "86 2A 39" .
+.SH PROJEKTWEBSEITE
+https://github.com/Edilbert/bs9

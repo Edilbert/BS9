@@ -1,0 +1,144 @@
+.TH BS9 1 "2026-12-15" "BS9"
+.SH NAME
+bs9 \- cross-assembler for the Motorola 6809 and Hitachi 6309
+.SH SYNOPSIS
+.B bs9
+.RI [ options ]
+.I source
+.br
+.B bs9 \-h
+.SH DESCRIPTION
+.B bs9
+assembles a single source file and writes a listing and a symbol table.
+If the file name has no three-character extension,
+.B bs9
+appends
+.BR .as9 .
+The full 6309 instruction set is enabled by default.
+Use
+.B CPU = 6809
+in the source to restrict instructions to the 6809.
+.PP
+To write machine code to a file, specify one or more output ranges
+in the source using
+.PP
+.nf
+.B STORE start,length,"file"[,format[,entry]]
+.fi
+.PP
+The length is in bytes.
+The default format is
+.B BIN
+(raw binary).
+Other formats are
+.B S19
+or
+.B SREC
+(Motorola S-records) and
+.BR SPARROW .
+For S-records,
+.I entry
+sets the execution address.
+For binary output, specifying
+.I entry
+prepends the two-byte load address
+.IR start .
+.SH OPTIONS
+Specify each option separately.
+Arguments to
+.BR \-D ,
+.B \-I
+and
+.B \-l
+may follow the option letter with or without a space.
+.TP
+.B \-d
+Write debugging information to
+.B Debug.lst
+in the current directory.
+.TP
+.BI \-D " name" "[=value]"
+Define a symbol with the given expression or with value 1 if omitted.
+This option may be repeated.
+.TP
+.B \-h
+Print usage information and exit with status 1.
+.TP
+.B \-i
+Ignore case in symbol names.
+.TP
+.BI \-I " directory"
+Search this directory if an
+.B INCLUDE
+file cannot be opened by its given name.
+Only one directory is allowed.
+.TP
+.BI \-l " byte"
+Fill memory before assembly with a value from 0 to 255.
+For example, use 255, 0xFF or '$FF'.
+.TP
+.B \-m
+Use Motorola syntax.
+A space ends the operand and starts a comment.
+.TP
+.B \-n
+Include source line numbers in the listing.
+.TP
+.B \-o
+Disable optimisation of long branches and jumps.
+.TP
+.B \-p
+Write the preprocessed source with macros expanded and conditionals resolved.
+.TP
+.B \-q
+Suppress the banner and summary.
+.TP
+.B \-x
+Assemble a listing by skipping leading hexadecimal fields.
+Copy the listing to a file such as
+.B input.as9
+first, since
+.B bs9
+will overwrite the corresponding
+.B .ls9
+file.
+.TP
+.B \-y
+Write the symbol table (already enabled by default).
+.SH FILES
+.TP
+.I name.ls9
+Listing with cross-references.
+.TP
+.I name.sym
+Symbol table.
+.TP
+.I name.pp
+Preprocessed source, written only with
+.BR \-p .
+.SH EXIT STATUS
+Zero on success, nonzero on error or when displaying usage information.
+.SH EXAMPLES
+Save the following as
+.BR hello.as9 :
+.PP
+.nf
+    CPU = 6809
+    ORG $1000
+start:
+    LDA #42
+    RTS
+    STORE start,*\-start,"hello.bin"
+.fi
+.PP
+Run
+.B bs9 \-n hello
+to create
+.BR hello.ls9 ,
+.B hello.sym
+and
+.BR hello.bin .
+The binary contains the three bytes
+.BR "86 2A 39" .
+.SH PROJECT WEBSITE
+https://github.com/Edilbert/bs9

@@ -43,14 +43,23 @@ This manual describes the assembler as implemented in `bs9.c`.
 gcc -o bs9 bs9.c -lm
 ```
 
-or, with GNU make:
+or, with GNU make or BSD make:
 
 ```
 make                 # builds bs9 and form9
-sudo make install    # installs to /usr/local/bin (PREFIX=... to change)
+sudo make install    # installs programs and manual pages
 make syntax          # installs the vim syntax file 6809.vim
 make WIN=y           # cross-compiles a Windows executable with MinGW
 ```
+
+The default prefix is `/usr/local`. Programs go in `PREFIX/bin`.
+Manual pages go in `PREFIX/share/man` on Linux, macOS and FreeBSD,
+and in `PREFIX/man` on OpenBSD and NetBSD.
+Override these paths with `make install PREFIX=...` or set `MANDIR`
+for the manual pages alone. Use `DESTDIR` to stage a package.
+Run `man bs9` to read the manual. If your system does not select
+German automatically, use `man -M /usr/local/share/man/de bs9`
+(adjust the path as needed).
 
 ---
 

@@ -44,14 +44,24 @@ implementiert ist.
 gcc -o bs9 bs9.c -lm
 ```
 
-oder mit GNU make:
+oder mit GNU make oder BSD make:
 
 ```
 make                 # übersetzt bs9 und form9
-sudo make install    # installiert nach /usr/local/bin (anderes Ziel mit PREFIX=...)
+sudo make install    # installiert Programme und Handbuchseiten
 make syntax          # installiert die vim-Syntaxdatei 6809.vim
 make WIN=y           # erzeugt mit MinGW ein Windows-Programm
 ```
+
+Das Standardpräfix ist `/usr/local`. Die Programme liegen in `PREFIX/bin`.
+Die Handbuchseiten liegen unter Linux, macOS und FreeBSD in
+`PREFIX/share/man`, unter OpenBSD und NetBSD in `PREFIX/man`.
+Mit `make install PREFIX=...` ändern Sie das Präfix, mit `MANDIR`
+nur das Verzeichnis der Handbuchseiten. Für den Paketbau lässt sich
+`DESTDIR` voranstellen.
+Mit `man bs9` lesen Sie die Handbuchseite. Falls Ihr System die deutsche
+Fassung nicht automatisch auswählt, verwenden Sie
+`man -M /usr/local/share/man/de bs9` und passen Sie den Pfad bei Bedarf an.
 
 ---
 
